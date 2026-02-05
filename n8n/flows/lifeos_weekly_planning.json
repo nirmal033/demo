@@ -1,0 +1,148 @@
+{
+  "name": "LifeOS Weekly Planning",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyWeek",
+              "weekday": "sunday",
+              "hour": 9,
+              "minute": 0
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Weekly Cron",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=select u.id as user_id, u.energy_baseline, array_agg(g.title) as goals from users u left join goals g on g.user_id = u.id group by u.id, u.energy_baseline;"
+      },
+      "id": "2",
+      "name": "Fetch Users + Goals",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "=Create a 1-week plan for user {{$json.user_id}}. Goals: {{$json.goals}}. Energy baseline: {{$json.energy_baseline}}. Return 3 objectives and 3-5 tasks per objective, each under 60 minutes."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "gpt-4o-mini"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are a LifeOS planning agent.\"},{\"role\":\"user\",\"content\":{{$json.prompt}}}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4",
+      "name": "LLM: Weekly Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=insert into weekly_plans (id, user_id, plan_json, week_start) values (gen_random_uuid(), {{$json.user_id}}, {{$json.choices[0].message.content}}, current_date);"
+      },
+      "id": "5",
+      "name": "Save Weekly Plan",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1140, 300]
+    }
+  ],
+  "connections": {
+    "Weekly Cron": {
+      "main": [
+        [
+          {
+            "node": "Fetch Users + Goals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Users + Goals": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "LLM: Weekly Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: Weekly Plan": {
+      "main": [
+        [
+          {
+            "node": "Save Weekly Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

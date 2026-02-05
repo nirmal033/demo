@@ -1,0 +1,164 @@
+{
+  "name": "LifeOS Midweek Check-in",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "lifeos/checkin",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=insert into checkins (id, user_id, progress, energy, blockers) values (gen_random_uuid(), {{$json.body.userId}}, {{$json.body.progress}}, {{$json.body.energy}}, {{$json.body.blockers}});"
+      },
+      "id": "2",
+      "name": "Save Check-in",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "=Analyze this check-in for drift or burnout. Progress: {{$json.body.progress}}. Energy: {{$json.body.energy}}. Blockers: {{$json.body.blockers}}. Return JSON with fields: drift_detected (true/false), reason, reflection_questions (array)."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "gpt-4o-mini"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are a LifeOS monitoring agent.\"},{\"role\":\"user\",\"content\":{{$json.prompt}}}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4",
+      "name": "LLM: Drift Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=insert into alerts (id, user_id, alert_type, details) values (gen_random_uuid(), {{$json.body.userId}}, 'drift_check', {{$json.choices[0].message.content}});"
+      },
+      "id": "5",
+      "name": "Store Alert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "responseData": "={{$json}}",
+        "responseCode": 200
+      },
+      "id": "6",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1440, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Save Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Check-in": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "LLM: Drift Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: Drift Check": {
+      "main": [
+        [
+          {
+            "node": "Store Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

@@ -126,6 +126,19 @@ Create a 1-week plan with:
 
 ---
 
+## n8n Project Files
+The repo now includes ready-to-import n8n workflow exports and setup notes:
+
+- `n8n/README.md` — import steps, credentials, and suggested schema
+- `n8n/flows/lifeos_onboarding.json`
+- `n8n/flows/lifeos_weekly_planning.json`
+- `n8n/flows/lifeos_midweek_checkin.json`
+- `n8n/flows/lifeos_weekly_review.json`
+
+These provide a full MVP implementation of onboarding, weekly planning, midweek check-ins, and weekly reviews in n8n. Import the files and replace the placeholder credentials/queries with your own environment values.
+
+---
+
 ## Future Enhancements
 - Automatic habit tracking
 - Progressive goal optimization

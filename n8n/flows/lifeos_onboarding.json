@@ -1,0 +1,142 @@
+{
+  "name": "LifeOS Onboarding",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "lifeos/onboarding",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "=Create 2-3 life paths for a user with interests {{$json.body.interests}}, constraints {{$json.body.constraints}}, risk tolerance {{$json.body.riskTolerance}}, and goals {{$json.body.goals}}. Summarize each path in 2-3 sentences."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "gpt-4o-mini"
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\":\"system\",\"content\":\"You are a LifeOS planning agent.\"},{\"role\":\"user\",\"content\":{{$json.prompt}}}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3",
+      "name": "LLM: Life Paths",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=insert into paths (id, user_id, summary, chosen) values (gen_random_uuid(), {{$json.body.userId}}, {{$json.choices[0].message.content}}, false);"
+      },
+      "id": "4",
+      "name": "Save Paths",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "responseData": "={{$json}}",
+        "responseCode": 200
+      },
+      "id": "5",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1200, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "LLM: Life Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: Life Paths": {
+      "main": [
+        [
+          {
+            "node": "Save Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Paths": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}
